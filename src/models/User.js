@@ -14,7 +14,6 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
       default: null,
-      index: { unique: true, sparse: true },
     },
     phone: {
       type: String,
@@ -89,6 +88,14 @@ const userSchema = new mongoose.Schema(
   {
     timestamps: true,
   }
+);
+
+// Email is optional, but must be unique when set. Only non-empty strings are
+// indexed, so any number of users can have a null, empty or missing email.
+// (A sparse index is not enough: it still indexes explicit nulls.)
+userSchema.index(
+  { email: 1 },
+  { unique: true, partialFilterExpression: { email: { $gt: '' } } }
 );
 
 // Index for leaderboard queries
