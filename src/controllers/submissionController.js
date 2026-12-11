@@ -1,9 +1,25 @@
 const Submission = require('../models/Submission');
 const User = require('../models/User');
+const { CATEGORY_KEYS } = require('../constants/categories');
+
+// Reads category / categoryOther from the request body.
+// Returns { error } for bad input, otherwise the fields to store (empty if none sent).
+function parseCategory(body) {
+  const category = (body.category || '').trim();
+  if (!category) return {};
+  if (!CATEGORY_KEYS.includes(category)) return { error: 'Invalid category' };
+  if (category !== 'others') return { category, categoryOther: '' };
+  const categoryOther = (body.categoryOther || '').trim();
+  if (!categoryOther) return { error: 'Please describe the category' };
+  if (categoryOther.length > 80) return { error: 'Category description is too long (max 80 characters)' };
+  return { category, categoryOther };
+}
 
 exports.create = async (req, res, next) => {
   try {
     const { title, description, latitude, longitude, city, region, country, formattedAddress, youtubeUrl, submissionType } = req.body;
+    const cat = parseCategory(req.body);
+    if (cat.error) return res.status(400).json({ message: cat.error });
 
     const submissionData = {
       userId: req.userId,
@@ -15,6 +31,7 @@ exports.create = async (req, res, next) => {
         coordinates: [parseFloat(longitude), parseFloat(latitude)],
       },
       address: { city, region, country, formattedAddress },
+      ...cat,
     };
 
     // Handle YouTube link
@@ -230,6 +247,8 @@ exports.deedIssue = async (req, res, next) => {
     if (issue.status !== 'approved') return res.status(400).json({ message: 'Issue is not approved yet' });
 
     const { title, description, youtubeUrl } = req.body;
+    const cat = parseCategory(req.body);
+    if (cat.error) return res.status(400).json({ message: cat.error });
 
     const deedData = {
       userId: req.userId,
@@ -240,6 +259,8 @@ exports.deedIssue = async (req, res, next) => {
       location: issue.location,
       address: issue.address,
       status: 'pending', // needs admin approval
+      // Use the category sent with the deed, else inherit the issue's
+      ...(cat.category ? cat : (issue.category ? { category: issue.category, categoryOther: issue.categoryOther || '' } : {})),
     };
 
     if (youtubeUrl) deedData.youtubeUrl = youtubeUrl;

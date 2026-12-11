@@ -16,7 +16,10 @@ const createUpload = (folder, maxSize, allowedMimes) => {
     storage: multerS3({
       s3: s3Client,
       bucket: process.env.AWS_S3_BUCKET,
-      acl: 'public-read',
+      // The bucket has ACLs disabled, so send none. Leaving `acl` out is not
+      // enough: multer-s3 then defaults to 'private'. Public read access comes
+      // from the bucket policy.
+      acl: (req, file, cb) => cb(null, undefined),
       contentType: multerS3.AUTO_CONTENT_TYPE,
       key: (req, file, cb) => {
         const ext = path.extname(file.originalname);

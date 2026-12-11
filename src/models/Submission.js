@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { CATEGORY_KEYS } = require('../constants/categories');
 
 const submissionSchema = new mongoose.Schema(
   {
@@ -19,6 +20,13 @@ const submissionSchema = new mongoose.Schema(
       trim: true,
       maxlength: 500,
     },
+    // Category (optional so older app versions keep working)
+    category: {
+      type: String,
+      enum: { values: CATEGORY_KEYS, message: 'Invalid category' },
+    },
+    // Free-text description when category is "others"
+    categoryOther: { type: String, trim: true, maxlength: 80, default: '' },
     // Multiple images
     images: [
       {
@@ -83,5 +91,6 @@ submissionSchema.index({ userId: 1, createdAt: -1 });
 submissionSchema.index({ status: 1, createdAt: -1 });
 submissionSchema.index({ submissionType: 1, status: 1, createdAt: -1 });
 submissionSchema.index({ linkedIssueId: 1 });
+submissionSchema.index({ category: 1, status: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Submission', submissionSchema);

@@ -1,5 +1,5 @@
 const Video = require('../models/Video');
-const { deleteS3Object } = require('../config/s3');
+const { removeVideo } = require('../config/videoStorage');
 
 // Extract YouTube video ID from various URL formats
 const extractYoutubeId = (url) => {
@@ -28,6 +28,7 @@ exports.upload = async (req, res, next) => {
       description,
       videoUrl: req.file.location,
       videoKey: req.file.key,
+      thumbnailUrl: req.file.thumbnailUrl || '',
       type: 'uploaded',
     });
 
@@ -117,9 +118,9 @@ exports.delete = async (req, res, next) => {
       return res.status(403).json({ message: 'Not authorized to delete this video' });
     }
 
-    // Delete from S3 if uploaded video
+    // Delete the stored file if uploaded video
     if (video.type === 'uploaded' && video.videoKey) {
-      await deleteS3Object(video.videoKey);
+      await removeVideo(video.videoKey);
     }
 
     await Video.findByIdAndDelete(req.params.id);

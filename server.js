@@ -6,6 +6,7 @@ const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
 const connectDB = require('./src/config/db');
 const errorHandler = require('./src/middleware/errorHandler');
+const bunnyWebhook = require('./src/controllers/bunnyWebhookController');
 
 // Route imports
 const authRoutes = require('./src/routes/auth');
@@ -26,6 +27,10 @@ connectDB();
 // Security middleware
 app.use(helmet());
 app.use(cors());
+
+// Bunny Stream webhook. Before the rate limiter and JSON parser: the signature
+// is checked against the raw body.
+app.post('/api/webhooks/bunny', express.raw({ type: '*/*' }), bunnyWebhook.handle);
 
 // Rate limiting
 const limiter = rateLimit({

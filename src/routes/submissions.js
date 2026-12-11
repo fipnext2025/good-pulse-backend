@@ -4,14 +4,15 @@ const validate = require('../middleware/validate');
 const auth = require('../middleware/auth');
 const { imageUpload } = require('../config/s3');
 const multer = require('multer');
+const { withBunnyVideo, maxVideoSize } = require('../config/videoStorage');
 const submissionController = require('../controllers/submissionController');
 
 const router = express.Router();
 
 // Multi-field upload: accepts multiple images + one video
 const submissionUpload = multer({
-  storage: imageUpload.storage,
-  limits: { fileSize: 100 * 1024 * 1024 }, // 100MB max for video
+  storage: withBunnyVideo(imageUpload.storage),
+  limits: { fileSize: maxVideoSize() },
 }).fields([
   { name: 'images', maxCount: 5 },
   { name: 'image', maxCount: 1 }, // backward compat
