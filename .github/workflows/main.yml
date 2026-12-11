@@ -9,6 +9,8 @@ jobs:
   deploy:
     name: Deploy Backend
     runs-on: ubuntu-latest
+    # Use the "main" environment's secrets (BACKEND_ENV, HOST, USER, SSH_PRIVATE_KEY)
+    environment: main
 
     steps:
       - name: Checkout code
