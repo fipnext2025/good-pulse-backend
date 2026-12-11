@@ -18,6 +18,7 @@ const livestreamRoutes = require('./src/routes/livestreams');
 const adminRoutes = require('./src/routes/admin');
 const notificationRoutes = require('./src/routes/notifications');
 const webhookRoutes = require('./src/routes/webhooks');
+const configRoutes = require('./src/routes/config');
 
 const app = express();
 
@@ -58,6 +59,7 @@ app.get('/api/health', (req, res) => {
 });
 
 // Routes
+app.use('/api/config', configRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/submissions', submissionRoutes);
 app.use('/api/map', mapRoutes);

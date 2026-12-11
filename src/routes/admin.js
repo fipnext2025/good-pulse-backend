@@ -15,6 +15,10 @@ router.use(adminAuth);
 
 router.get('/me', adminAuthController.getMe);
 
+// App settings: YouTube links on/off, upload size limits
+router.get('/settings', adminController.getSettings);
+router.put('/settings', adminController.updateSettings);
+
 // Dashboard
 router.get('/dashboard', adminController.getDashboardStats);
 

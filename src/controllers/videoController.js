@@ -1,4 +1,5 @@
 const Video = require('../models/Video');
+const appSettings = require('../services/appSettings');
 const { removeVideo } = require('../config/videoStorage');
 
 // Extract YouTube video ID from various URL formats

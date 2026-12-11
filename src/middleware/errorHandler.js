@@ -20,7 +20,7 @@ const errorHandler = (err, req, res, next) => {
 
   // Multer file size error
   if (err.code === 'LIMIT_FILE_SIZE') {
-    return res.status(400).json({ message: 'File too large' });
+    return res.status(413).json({ message: 'File too large' });
   }
 
   // Multer file type error

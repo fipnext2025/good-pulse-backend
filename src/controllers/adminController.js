@@ -1,4 +1,5 @@
 const Submission = require('../models/Submission');
+const appSettings = require('../services/appSettings');
 const LiveStream = require('../models/LiveStream');
 const User = require('../models/User');
 const notificationService = require('../services/notificationService');
@@ -253,6 +254,33 @@ exports.pauseStream = async (req, res, next) => {
     await stream.save();
 
     res.json({ message: 'Stream paused', data: stream });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// App settings (YouTube links, upload limits)
+exports.getSettings = async (req, res, next) => {
+  try {
+    res.json({ data: appSettings.toPublic(await appSettings.get()) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.updateSettings = async (req, res, next) => {
+  try {
+    const { youtubeLinksEnabled, maxVideoMB, maxImageMB } = req.body;
+    if (youtubeLinksEnabled !== undefined && typeof youtubeLinksEnabled !== 'boolean') {
+      return res.status(400).json({ message: 'youtubeLinksEnabled must be true or false' });
+    }
+    for (const [name, value] of Object.entries({ maxVideoMB, maxImageMB })) {
+      if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value))) {
+        return res.status(400).json({ message: `${name} must be a number` });
+      }
+    }
+    const settings = await appSettings.update({ youtubeLinksEnabled, maxVideoMB, maxImageMB });
+    res.json({ message: 'Settings updated', data: appSettings.toPublic(settings) });
   } catch (error) {
     next(error);
   }
