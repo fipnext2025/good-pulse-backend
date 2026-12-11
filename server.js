@@ -6,7 +6,6 @@ const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
 const connectDB = require('./src/config/db');
 const errorHandler = require('./src/middleware/errorHandler');
-const bunnyWebhook = require('./src/controllers/bunnyWebhookController');
 
 // Route imports
 const authRoutes = require('./src/routes/auth');
@@ -18,8 +17,13 @@ const videoRoutes = require('./src/routes/videos');
 const livestreamRoutes = require('./src/routes/livestreams');
 const adminRoutes = require('./src/routes/admin');
 const notificationRoutes = require('./src/routes/notifications');
+const webhookRoutes = require('./src/routes/webhooks');
 
 const app = express();
+
+// Nginx is the one proxy in front: take the visitor's IP from X-Forwarded-For,
+// so the rate limit applies per visitor rather than to everyone together
+app.set('trust proxy', 1);
 
 // Connect to MongoDB
 connectDB();
@@ -28,9 +32,8 @@ connectDB();
 app.use(helmet());
 app.use(cors());
 
-// Bunny Stream webhook. Before the rate limiter and JSON parser: the signature
-// is checked against the raw body.
-app.post('/api/webhooks/bunny', express.raw({ type: '*/*' }), bunnyWebhook.handle);
+// Webhooks must stay above the rate limiter and body parsers
+app.use('/api/webhooks', webhookRoutes);
 
 // Rate limiting
 const limiter = rateLimit({
