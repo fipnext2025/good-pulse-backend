@@ -79,6 +79,10 @@ jobs:
             cat > $HOME/goodpulse/backend/.env << 'EOF'
             ${{ secrets.BACKEND_ENV }}
             EOF
+            # Always production here, whatever BACKEND_ENV says: development mode
+            # returns OTPs in API responses and sends no SMS
+            sed -i '/^[[:space:]]*NODE_ENV[[:space:]]*=/d' $HOME/goodpulse/backend/.env
+            echo 'NODE_ENV=production' >> $HOME/goodpulse/backend/.env
             chmod 600 $HOME/goodpulse/backend/.env
 
       - name: Restart with PM2
@@ -89,7 +93,8 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             cd $HOME/goodpulse/backend
-            pm2 restart goodpulse-backend || pm2 start server.js --name goodpulse-backend
+            export NODE_ENV=production
+            pm2 restart goodpulse-backend --update-env || pm2 start server.js --name goodpulse-backend
             pm2 save
 
       - name: Health check
