@@ -68,7 +68,7 @@ const withBunnyVideo = (s3Storage) => {
   };
 };
 
-// A 2-minute phone video can exceed 100MB. Evaluated when routes load.
+// Hard ceiling only; the real limit is the maxVideoMB setting. Evaluated when routes load.
 const maxVideoSize = () => (bunny.isEnabled() ? 300 * MB : 100 * MB);
 
 module.exports = { withBunnyVideo, maxVideoSize, removeVideo };

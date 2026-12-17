@@ -1,9 +1,9 @@
 const AppSetting = require('../models/AppSetting');
 
-// Bunny Stream removes longer videos (see bunnyWebhookController)
-const MAX_VIDEO_SECONDS = 120;
+// For settings saved before maxVideoSeconds existed
+const DEFAULT_MAX_VIDEO_SECONDS = 180;
 
-const EDITABLE = ['youtubeLinksEnabled', 'maxVideoMB', 'maxImageMB'];
+const EDITABLE = ['youtubeLinksEnabled', 'maxVideoMB', 'maxImageMB', 'maxVideoSeconds'];
 
 // Read on every upload, so keep a short in-memory copy
 const CACHE_MS = 30 * 1000;
@@ -37,12 +37,15 @@ const update = async (changes) => {
   return doc;
 };
 
+// Longer videos are also removed after upload (see bunnyWebhookController)
+const maxVideoSeconds = (s) => s.maxVideoSeconds ?? DEFAULT_MAX_VIDEO_SECONDS;
+
 // What the app needs to know before it uploads
 const toPublic = (s) => ({
   youtubeLinksEnabled: s.youtubeLinksEnabled,
   maxVideoMB: s.maxVideoMB,
   maxImageMB: s.maxImageMB,
-  maxVideoSeconds: MAX_VIDEO_SECONDS,
+  maxVideoSeconds: maxVideoSeconds(s),
 });
 
-module.exports = { get, update, toPublic, MAX_VIDEO_SECONDS };
+module.exports = { get, update, toPublic, maxVideoSeconds };

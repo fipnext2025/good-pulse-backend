@@ -270,16 +270,16 @@ exports.getSettings = async (req, res, next) => {
 
 exports.updateSettings = async (req, res, next) => {
   try {
-    const { youtubeLinksEnabled, maxVideoMB, maxImageMB } = req.body;
+    const { youtubeLinksEnabled, maxVideoMB, maxImageMB, maxVideoSeconds } = req.body;
     if (youtubeLinksEnabled !== undefined && typeof youtubeLinksEnabled !== 'boolean') {
       return res.status(400).json({ message: 'youtubeLinksEnabled must be true or false' });
     }
-    for (const [name, value] of Object.entries({ maxVideoMB, maxImageMB })) {
+    for (const [name, value] of Object.entries({ maxVideoMB, maxImageMB, maxVideoSeconds })) {
       if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value))) {
         return res.status(400).json({ message: `${name} must be a number` });
       }
     }
-    const settings = await appSettings.update({ youtubeLinksEnabled, maxVideoMB, maxImageMB });
+    const settings = await appSettings.update({ youtubeLinksEnabled, maxVideoMB, maxImageMB, maxVideoSeconds });
     res.json({ message: 'Settings updated', data: appSettings.toPublic(settings) });
   } catch (error) {
     next(error);

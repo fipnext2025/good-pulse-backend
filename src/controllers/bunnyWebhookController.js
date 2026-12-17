@@ -1,12 +1,12 @@
 const Video = require('../models/Video');
 const Submission = require('../models/Submission');
 const bunny = require('../services/bunnyStream');
+const appSettings = require('../services/appSettings');
 
-const MAX_SECONDS = 120;
 // Webhook status values: 3 = finished, 4 = a resolution finished (playable)
 const READY_STATUSES = [3, 4];
 
-// Backstop for the app's 2-minute check: remove videos that are too long
+// Backstop for the app's length check: remove videos that are too long
 exports.handle = async (req, res, next) => {
   try {
     if (!bunny.isValidWebhookSignature(req.body, req.headers)) {
@@ -24,9 +24,10 @@ exports.handle = async (req, res, next) => {
       throw error;
     }
 
+    const maxSeconds = appSettings.maxVideoSeconds(await appSettings.get());
     // length is whole seconds; allow for rounding
-    if (video.length > MAX_SECONDS + 1) {
-      console.log(`Removing video ${VideoGuid}: ${video.length}s is over the ${MAX_SECONDS}s limit`);
+    if (video.length > maxSeconds + 1) {
+      console.log(`Removing video ${VideoGuid}: ${video.length}s is over the ${maxSeconds}s limit`);
       await Submission.updateMany({ videoKey: VideoGuid }, { videoUrl: '', videoKey: '' });
       await Video.deleteMany({ videoKey: VideoGuid });
       await bunny.deleteVideo(VideoGuid);
