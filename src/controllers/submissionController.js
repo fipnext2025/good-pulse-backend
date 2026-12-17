@@ -104,10 +104,13 @@ exports.getAll = async (req, res, next) => {
   }
 };
 
+// Leaves out posts by people this user has blocked
+const hideBlocked = (req) => (req.user?.blockedUsers?.length ? { userId: { $nin: req.user.blockedUsers } } : {});
+
 exports.getById = async (req, res, next) => {
   try {
     const submission = await Submission.findById(req.params.id)
-      .populate('userId', 'name avatar email')
+      .populate('userId', req.baseUrl.endsWith('/admin') ? 'name avatar email' : 'name avatar')
       .populate({ path: 'linkedIssueId', populate: { path: 'userId', select: 'name avatar' } })
       .lean();
 
@@ -118,6 +121,7 @@ exports.getById = async (req, res, next) => {
     // If this is an issue, attach all deed responses
     if (submission.submissionType === 'issue') {
       const deeds = await Submission.find({
+        ...hideBlocked(req),
         linkedIssueId: submission._id,
         submissionType: 'deed',
       })
@@ -170,6 +174,7 @@ exports.getRecentDeeds = async (req, res, next) => {
     const limit = parseInt(req.query.limit) || 20;
 
     const submissions = await Submission.find({
+      ...hideBlocked(req),
       status: 'approved',
       $or: [{ submissionType: 'deed' }, { submissionType: { $exists: false } }, { submissionType: null }],
     })
@@ -190,7 +195,7 @@ exports.getRecentIssues = async (req, res, next) => {
   try {
     const limit = parseInt(req.query.limit) || 20;
 
-    const issues = await Submission.find({ status: 'approved', submissionType: 'issue' })
+    const issues = await Submission.find({ ...hideBlocked(req), status: 'approved', submissionType: 'issue' })
       .populate('userId', 'name avatar')
       .sort({ createdAt: -1 })
       .limit(limit)
@@ -224,6 +229,7 @@ exports.getRecentIssues = async (req, res, next) => {
 exports.getDeedsByIssue = async (req, res, next) => {
   try {
     const deeds = await Submission.find({
+      ...hideBlocked(req),
       linkedIssueId: req.params.id,
       submissionType: 'deed',
     })

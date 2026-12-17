@@ -5,6 +5,7 @@ const adminAuthController = require('../controllers/adminAuthController');
 const adminController = require('../controllers/adminController');
 const submissionController = require('../controllers/submissionController');
 const livestreamController = require('../controllers/livestreamController');
+const safetyController = require('../controllers/safetyController');
 
 // Public admin routes (no auth required)
 router.post('/login', adminAuthController.login);
@@ -30,6 +31,10 @@ router.get('/submissions', submissionController.getAll);
 router.get('/submissions/:id', submissionController.getById);
 router.put('/submissions/:id/approve', adminController.approveSubmission);
 router.put('/submissions/:id/reject', adminController.rejectSubmission);
+
+// Reports from users
+router.get('/reports', safetyController.getReports);
+router.put('/reports/:id/close', safetyController.closeReport);
 
 // Livestreams (reuse existing getAll)
 router.get('/livestreams', livestreamController.getAll);

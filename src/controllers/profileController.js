@@ -9,12 +9,14 @@ exports.getProfile = async (req, res, next) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
+    // Contact details are only for the user themself
+    const isSelf = req.params.userId === req.userId.toString();
+
     res.json({
       data: {
         id: user._id,
         name: user.name,
-        email: user.email,
-        phone: user.phone,
+        ...(isSelf && { email: user.email, phone: user.phone }),
         avatar: user.avatar,
         bio: user.bio,
         location: user.location,

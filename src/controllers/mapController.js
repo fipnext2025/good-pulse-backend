@@ -69,6 +69,7 @@ exports.getNearby = async (req, res, next) => {
     const { lat, lng, radius = 50 } = req.query;
 
     let query = {
+      ...(req.user?.blockedUsers?.length && { userId: { $nin: req.user.blockedUsers } }),
       status: 'approved',
       'location.coordinates.0': { $exists: true },
     };

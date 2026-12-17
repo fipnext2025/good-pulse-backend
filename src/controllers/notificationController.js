@@ -10,6 +10,12 @@ exports.registerToken = async (req, res, next) => {
     const user = await User.findById(req.user.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
 
+    // A phone belongs to whoever is logged in on it now
+    await User.updateMany(
+      { _id: { $ne: user._id }, 'pushTokens.token': token },
+      { $pull: { pushTokens: { token } } }
+    );
+
     // Remove existing entry for this token (avoid duplicates)
     user.pushTokens = user.pushTokens.filter(t => t.token !== token);
 

@@ -112,13 +112,25 @@ exports.rejectSubmission = async (req, res, next) => {
     if (!submission) return res.status(404).json({ message: 'Submission not found' });
     if (submission.status === 'rejected') return res.status(400).json({ message: 'Already rejected' });
 
+    // Removing a post that was already approved takes its points back
+    const removed = submission.status === 'approved';
+    const points = submission.karmaPoints || 0;
+
     submission.status = 'rejected';
+    submission.karmaPoints = 0;
     await submission.save();
+    if (removed) {
+      await User.findByIdAndUpdate(submission.userId, {
+        $inc: { karmaPoints: -points, approvedSubmissions: -1 },
+      });
+    }
 
     // Send notification
     notificationService.sendToUser(submission.userId, {
       title: 'Submission Update',
-      body: `Your submission "${submission.title}" was not approved. Please review our guidelines and try again.`,
+      body: removed
+        ? `Your post "${submission.title}" was removed because it does not follow our guidelines.`
+        : `Your submission "${submission.title}" was not approved. Please review our guidelines and try again.`,
       type: 'submission_rejected',
       data: { submissionId: submission._id.toString() },
     });

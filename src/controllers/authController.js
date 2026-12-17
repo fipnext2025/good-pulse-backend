@@ -5,6 +5,11 @@ const { sendOTP, sendWelcome, messages, OTP_MINUTES } = require('../services/sms
 // In-memory OTP store (use Redis in production)
 const otpStore = new Map();
 
+// Google and Apple reviewers cannot receive our SMS. When both are set in .env, this one
+// number signs in with a fixed code. Use a number nobody owns, and an account with no admin role.
+const { REVIEW_PHONE, REVIEW_OTP } = process.env;
+const isReviewer = (phone) => Boolean(REVIEW_PHONE && /^\d{6}$/.test(REVIEW_OTP || '') && phone === REVIEW_PHONE);
+
 const RESEND_WAIT_MS = 30 * 1000;
 
 // Generate a 6-digit OTP
@@ -34,7 +39,7 @@ exports.sendOtp = async (req, res, next) => {
       });
     }
 
-    const otp = generateOTP();
+    const otp = isReviewer(phone) ? REVIEW_OTP : generateOTP();
 
     // Store OTP with expiry; a new code replaces the previous one
     otpStore.set(phone, {
@@ -44,7 +49,9 @@ exports.sendOtp = async (req, res, next) => {
     });
 
     // Send OTP via MSG91 in production, log in dev
-    if (process.env.NODE_ENV === 'production') {
+    if (isReviewer(phone)) {
+      console.log('Store reviewer sign-in: no SMS sent');
+    } else if (process.env.NODE_ENV === 'production') {
       try {
         await sendOTP(phone, otp, { resend });
       } catch (error) {

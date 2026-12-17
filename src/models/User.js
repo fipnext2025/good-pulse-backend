@@ -69,6 +69,8 @@ const userSchema = new mongoose.Schema(
         createdAt: { type: Date, default: Date.now },
       },
     ],
+    // People whose posts this user does not want to see
+    blockedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     notificationPreferences: {
       pushEnabled: { type: Boolean, default: true },
       submissionUpdates: { type: Boolean, default: true },

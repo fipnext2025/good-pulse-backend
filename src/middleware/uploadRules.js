@@ -2,6 +2,7 @@
 //   - images up to maxImageMB each, a video up to maxVideoMB
 //   - a video OR a YouTube link, never both
 //   - YouTube links only while youtubeLinksEnabled
+//   - no file is stored for a post without a title and description
 // Files are checked while they stream in, so a file that breaks a rule is never stored.
 const { Transform } = require('stream');
 const appSettings = require('../services/appSettings');
@@ -56,6 +57,13 @@ const withUploadRules = (storage) => ({
     const settings = req.uploadSettings;
     const isVideo = file.fieldname === 'video';
     const isImage = IMAGE_FIELDS.includes(file.fieldname);
+
+    // The app sends the text fields before the files
+    for (const field of ['title', 'description']) {
+      if (!String(req.body?.[field] || '').trim()) {
+        return cb(httpError(400, `Please add a ${field} before uploading photos or a video`));
+      }
+    }
 
     if (isVideo && !VIDEO_TYPES.includes(file.mimetype)) {
       return cb(httpError(400, 'Unsupported video format. Please use MP4 or MOV.'));
