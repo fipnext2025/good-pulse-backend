@@ -1,5 +1,5 @@
 const express = require('express');
-const { body } = require('express-validator');
+const { body, param } = require('express-validator');
 const validate = require('../middleware/validate');
 const auth = require('../middleware/auth');
 const multer = require('multer');
@@ -36,6 +36,13 @@ router.post(
 );
 
 router.get('/', auth, videoController.getAll);
+router.get(
+  '/:videoId/status',
+  auth,
+  [param('videoId').matches(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i).withMessage('Invalid video ID')],
+  validate,
+  videoController.getStatus
+);
 router.get('/:id', auth, videoController.getById);
 router.delete('/:id', auth, videoController.delete);
 

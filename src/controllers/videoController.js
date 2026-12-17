@@ -1,5 +1,7 @@
 const Video = require('../models/Video');
+const Submission = require('../models/Submission');
 const appSettings = require('../services/appSettings');
+const videoStatus = require('../services/videoStatus');
 const { removeVideo } = require('../config/videoStorage');
 
 // Extract YouTube video ID from various URL formats
@@ -102,6 +104,21 @@ exports.getById = async (req, res, next) => {
     }
 
     res.json({ data: video });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Processing state of a Bunny Stream video: processing | ready | failed | removed
+exports.getStatus = async (req, res, next) => {
+  try {
+    const { videoId } = req.params;
+    // only videos that belong to a post here
+    const known =
+      (await Submission.exists({ videoKey: videoId })) || (await Video.exists({ videoKey: videoId }));
+    if (!known) return res.json({ data: { state: 'removed', progress: 0 } });
+
+    res.json({ data: await videoStatus.get(videoId) });
   } catch (error) {
     next(error);
   }

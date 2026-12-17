@@ -1,9 +1,11 @@
 const User = require('../models/User');
 const generateToken = require('../utils/generateToken');
-const { sendOTP } = require('../services/smsService');
+const { sendOTP, sendWelcome, messages, OTP_MINUTES } = require('../services/smsService');
 
 // In-memory OTP store (use Redis in production)
 const otpStore = new Map();
+
+const RESEND_WAIT_MS = 30 * 1000;
 
 // Generate a 6-digit OTP
 const generateOTP = () => {
@@ -19,24 +21,45 @@ exports.sendOtp = async (req, res, next) => {
       return res.status(400).json({ message: 'Phone number is required' });
     }
 
-    const otp = generateOTP();
-    console.log(`Generated OTP for ${phone}: ${otp}`); // Log OTP for development/testing
+    // A code that is still valid means this is a resend
+    const previous = otpStore.get(phone);
+    const resend = Boolean(previous && Date.now() < previous.expiresAt);
 
-    // Store OTP with 5-minute expiry
+    // Wait between resends, to limit SMS costs and abuse
+    if (resend && Date.now() - previous.sentAt < RESEND_WAIT_MS) {
+      const retryAfter = Math.ceil((previous.sentAt + RESEND_WAIT_MS - Date.now()) / 1000);
+      return res.status(429).json({
+        message: `Please wait ${retryAfter} seconds before requesting a new code.`,
+        retryAfter,
+      });
+    }
+
+    const otp = generateOTP();
+
+    // Store OTP with expiry; a new code replaces the previous one
     otpStore.set(phone, {
       otp,
-      expiresAt: Date.now() + 5 * 60 * 1000,
+      sentAt: Date.now(),
+      expiresAt: Date.now() + OTP_MINUTES * 60 * 1000,
     });
 
-    // Send OTP via Twilio in production, log in dev
+    // Send OTP via MSG91 in production, log in dev
     if (process.env.NODE_ENV === 'production') {
-      await sendOTP(phone, otp);
+      try {
+        await sendOTP(phone, otp, { resend });
+      } catch (error) {
+        otpStore.delete(phone); // not sent, so let the user retry right away
+        throw error;
+      }
     } else {
-      console.log(`[DEV] OTP for ${phone}: ${otp}`);
+      console.log(`[DEV] SMS to ${phone}: ${resend ? messages.resendOtp(otp) : messages.otp(otp)}`);
     }
 
     res.json({
-      message: 'OTP sent successfully',
+      message: resend ? 'A new verification code has been sent.' : 'Verification code sent.',
+      resend,
+      expiresIn: OTP_MINUTES * 60,
+      retryAfter: RESEND_WAIT_MS / 1000,
       devOtp: process.env.NODE_ENV !== 'production' ? otp : undefined,
     });
   } catch (error) {
@@ -125,6 +148,8 @@ exports.completeRegistration = async (req, res, next) => {
       }
     }
 
+    const firstRegistration = !user.isRegistered;
+
     user.name = name;
     if (email) user.email = email;
     if (area) user.location.area = area;
@@ -134,6 +159,15 @@ exports.completeRegistration = async (req, res, next) => {
     if (country) user.location.country = country;
     user.isRegistered = true;
     await user.save();
+
+    // Welcome SMS once, on first registration. A failed SMS doesn't fail registration.
+    if (firstRegistration) {
+      if (process.env.NODE_ENV === 'production') {
+        sendWelcome(user.phone, user.name).catch(() => {});
+      } else {
+        console.log(`[DEV] SMS to ${user.phone}: ${messages.welcome(user.name)}`);
+      }
+    }
 
     res.json({
       message: 'Registration completed successfully',
