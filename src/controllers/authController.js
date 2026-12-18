@@ -191,8 +191,9 @@ exports.completeRegistration = async (req, res, next) => {
       }
     }
 
-    // Date of birth is needed once; later calls may leave it out
-    if (!user.birthDate || req.body.birthDate) {
+    // Checked whenever it is sent. Older app versions send none: they sign up with no date,
+    // and the current app asks for it (ageConfirmed: false) before letting them in.
+    if (req.body.birthDate !== undefined) {
       const error = applyAge(user, req.body);
       if (error) return refuse(res, user, error);
     }
