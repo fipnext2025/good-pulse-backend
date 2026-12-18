@@ -24,6 +24,7 @@ exports.getProfile = async (req, res, next) => {
         totalSubmissions: user.totalSubmissions,
         approvedSubmissions: user.approvedSubmissions,
         isRegistered: user.isRegistered,
+        ...(isSelf && { ageConfirmed: Boolean(user.birthDate) }),
         createdAt: user.createdAt,
       },
     });

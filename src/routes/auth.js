@@ -38,6 +38,9 @@ router.post(
   authController.completeRegistration
 );
 
+// Date of birth for accounts made before the age check
+router.put('/age', auth, authController.confirmAge);
+
 // ============================================================
 // COMMENTED OUT - Email/Password routes (future use)
 // ============================================================

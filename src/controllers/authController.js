@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const generateToken = require('../utils/generateToken');
 const { sendOTP, sendWelcome, messages, OTP_MINUTES } = require('../services/smsService');
+const { MIN_AGE, parseBirthDate, ageOn } = require('../services/ageCheck');
 
 // In-memory OTP store (use Redis in production)
 const otpStore = new Map();
@@ -15,6 +16,50 @@ const RESEND_WAIT_MS = 30 * 1000;
 // Generate a 6-digit OTP
 const generateOTP = () => {
   return Math.floor(100000 + Math.random() * 900000).toString();
+};
+
+// What the app gets about the signed-in user
+const userJson = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  phone: user.phone,
+  avatar: user.avatar,
+  location: user.location,
+  isRegistered: user.isRegistered,
+  ageConfirmed: Boolean(user.birthDate),
+  createdAt: user.createdAt,
+});
+
+// Checks the date of birth and sets it on user. Returns an error { status, message } or null.
+const applyAge = (user, { birthDate }) => {
+  const date = parseBirthDate(birthDate);
+  if (!date) return { status: 400, message: 'Please enter a valid date of birth.' };
+  if (ageOn(date) < MIN_AGE) {
+    return { status: 403, underAge: true, message: `GoodPulse is only for people aged ${MIN_AGE} and over.` };
+  }
+  user.birthDate = date;
+  return null;
+};
+
+// An unfinished sign-up by someone under the minimum age is not kept
+const refuse = async (res, user, error) => {
+  if (error.underAge && !user.isRegistered) await User.deleteOne({ _id: user._id });
+  return res.status(error.status).json({ message: error.message, underAge: Boolean(error.underAge) });
+};
+
+// Users who signed up before the age check: date of birth on its own
+exports.confirmAge = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    const error = applyAge(user, req.body);
+    if (error) return refuse(res, user, error);
+    await user.save();
+    res.json({ message: 'Thank you. Your age is confirmed.', user: userJson(user) });
+  } catch (error) {
+    next(error);
+  }
 };
 
 // Send OTP to phone number
@@ -116,16 +161,7 @@ exports.verifyOtp = async (req, res, next) => {
     res.json({
       token,
       isNewUser: !user.isRegistered,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        avatar: user.avatar,
-        location: user.location,
-        isRegistered: user.isRegistered,
-        createdAt: user.createdAt,
-      },
+      user: userJson(user),
     });
   } catch (error) {
     next(error);
@@ -155,6 +191,12 @@ exports.completeRegistration = async (req, res, next) => {
       }
     }
 
+    // Date of birth is needed once; later calls may leave it out
+    if (!user.birthDate || req.body.birthDate) {
+      const error = applyAge(user, req.body);
+      if (error) return refuse(res, user, error);
+    }
+
     const firstRegistration = !user.isRegistered;
 
     user.name = name;
@@ -178,16 +220,7 @@ exports.completeRegistration = async (req, res, next) => {
 
     res.json({
       message: 'Registration completed successfully',
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        avatar: user.avatar,
-        location: user.location,
-        isRegistered: user.isRegistered,
-        createdAt: user.createdAt,
-      },
+      user: userJson(user),
     });
   } catch (error) {
     next(error);

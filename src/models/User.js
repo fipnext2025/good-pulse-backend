@@ -21,6 +21,11 @@ const userSchema = new mongoose.Schema(
       unique: true,
       trim: true,
     },
+    // Needed to check the minimum age (18)
+    birthDate: {
+      type: Date,
+      default: null,
+    },
     isRegistered: {
       type: Boolean,
       default: false,
